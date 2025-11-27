@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Snake-Module (snake.py)</title>
+  <meta name="description" content="One-click Copy page for sharing code." />
+  <style>
+    :root{
+      --bg: #f7fafc; --card:#ffffff; --text:#151923; --brand:#2563eb; --brand-2:#22c55e; --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace; --rounded:16px;
+    }
+    *{box-sizing:border-box}
+    body{margin:0; font-family: system-ui, -apple-system, Segoe UI, Roboto, Ubuntu, Cantarell, Noto Sans, Arial; color:var(--text); background:#f7fbff}
+    .wrap{max-width: 840px; margin: 28px auto; padding: 12px}
+    .card{background:var(--card); border-radius:var(--rounded); box-shadow:0 8px 24px rgba(16,24,40,.06); padding:18px}
+    h1{margin:2px 0 12px; font-size: clamp(22px, 3vw, 30px)}
+
+    .tools{display:flex; gap:10px; margin: 8px 0 12px}
+    button{appearance:none; border:0; border-radius:999px; padding:10px 16px; font-weight:700; cursor:pointer; background:var(--brand); color:#fff; transition:transform .05s ease}
+    button:active{transform:translateY(1px)}
+    .copied{background:var(--brand-2)!important}
+
+    .codewrap{position:relative}
+    pre{margin:0; background:#0b1220; color:#e4ecff; border-radius:12px; padding:14px; line-height:1.4; font-family:var(--mono); font-size:14px; overflow:auto; max-height:240px}
+    code{font-family:var(--mono)}
+
+    @media (prefers-color-scheme: dark){
+      body{background:#0b1220; color:#eef2ff}
+      .card{background:#0e1526; box-shadow:none}
+      pre{background:#050816; color:#dbe7ff}
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="card">
+      <h1>Snake-Module (snake.py)</h1>
+
+      <div class="tools">
+        <button id="copyBtn" aria-label="Copy code">📋 Copy Code</button>
+      </div>
+
+      <div class="codewrap">
+        <pre id="code"><code>
+# snake.py
+from time import ticks_ms, ticks_diff
+
+class SnakeGame:
+    def __init__(self, oled, button, cell_size=4):
+        self.oled = oled
+        self.button = button
+        self.CELL = cell_size
+
+        self.WIDTH = 128
+        self.HEIGHT = 64
+        self.GRID_W = self.WIDTH // cell_size
+        self.GRID_H = self.HEIGHT // cell_size
+
+        self.UP    = (0, -1)
+        self.DOWN  = (0, 1)
+        self.LEFT  = (-1, 0)
+        self.RIGHT = (1, 0)
+
+        self.INITIAL_LENGTH = 4
+        self.INITIAL_SPEED = 200
+
+    # ---------------- Button Wait ----------------
+    def wait_for_button(self):
+        # Wait until press
+        while self.button.value() == 1:
+            pass
+        # Wait until release
+        while self.button.value() == 0:
+            pass
+
+    # ---------------- Utility ----------------
+    def clear(self):
+        self.oled.fill(0)
+
+    def draw_cell(self, x, y):
+        px = x * self.CELL
+        py = y * self.CELL
+        self.oled.fill_rect(px, py, self.CELL, self.CELL, 1)
+
+    # ---------------- Setup ----------------
+    def new_game(self):
+        cx = self.GRID_W // 2
+        cy = self.GRID_H // 2
+
+        self.snake = [(cx - i, cy) for i in range(self.INITIAL_LENGTH)]
+        self.direction = self.RIGHT
+        self.score = 0
+        self.speed = self.INITIAL_SPEED
+        self.last_move = ticks_ms()
+        self.food = self.place_food()
+
+    # ---------------- Food ----------------
+    def place_food(self):
+        while True:
+            t = ticks_ms()
+            fx = (t // 9) % self.GRID_W
+            fy = (t // 7) % self.GRID_H
+            if (fx, fy) not in self.snake:
+                return (fx, fy)
+
+    # ---------------- Direction ----------------
+    def update_direction(self, new_dir):
+        opposite = {
+            self.UP: self.DOWN,
+            self.DOWN: self.UP,
+            self.LEFT: self.RIGHT,
+            self.RIGHT: self.LEFT
+        }
+
+        if new_dir and new_dir != opposite[self.direction]:
+            self.direction = new_dir
+
+    # ---------------- Game Logic ----------------
+    def update_game(self):
+        now = ticks_ms()
+        if ticks_diff(now, self.last_move) < self.speed:
+            return True
+
+        self.last_move = now
+
+        hx, hy = self.snake[0]
+        dx, dy = self.direction
+        new_head = (hx + dx, hy + dy)
+
+        if new_head[0] < 0 or new_head[0] >= self.GRID_W:
+            return False
+        if new_head[1] < 0 or new_head[1] >= self.GRID_H:
+            return False
+
+        if new_head in self.snake:
+            return False
+
+        self.snake.insert(0, new_head)
+
+        if new_head == self.food:
+            self.score += 1
+            self.food = self.place_food()
+            if self.speed > 60:
+                self.speed -= 5
+        else:
+            self.snake.pop()
+
+        return True
+
+    # ---------------- Draw snake + food only ----------------
+    def draw(self):
+        self.clear()
+    
+        # Draw snake
+        for sx, sy in self.snake:
+            self.draw_cell(sx, sy)
+    
+        # Draw food
+        fx, fy = self.food
+        self.draw_cell(fx, fy)
+    
+        # Draw score (no flicker now)
+        self.oled.text("Score: " + str(self.score), 0, 0)
+    
+        self.oled.show()
+</code></pre>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const copyBtn = document.getElementById('copyBtn');
+    const codeEl = document.getElementById('code');
+
+    function getPlainCode(){
+      return codeEl.innerText.replace(/\n+$/,'');
+    }
+
+    async function copyCode(){
+      try{
+        await navigator.clipboard.writeText(getPlainCode());
+        copyBtn.classList.add('copied');
+        copyBtn.textContent = '✅ Copied!';
+        setTimeout(()=>{copyBtn.classList.remove('copied'); copyBtn.textContent='📋 Copy Code';}, 1800);
+      }catch(err){
+        const ta = document.createElement('textarea');
+        ta.value = getPlainCode();
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+        copyBtn.textContent = '✅ Copied!';
+        setTimeout(()=>{copyBtn.textContent='📋 Copy Code';}, 1800);
+      }
+    }
+
+    copyBtn.addEventListener('click', copyCode);
+  </script>
+</body>
+</html>
